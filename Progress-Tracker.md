@@ -149,6 +149,30 @@ Chronological log of what's been built, validated, and found broken along the wa
       `CLAUDE.md`'s 2026-08-24 section for the full investigation, including a
       self-caught misdiagnosis (mistook a sampling-interval artifact for an instability
       bug, corrected before acting on it).
+- [x] Real TKE turbulence closure (`Hydrodynamics/Turbulence.jl`) — DONE 2026-08-24,
+      same session as the comparison above. Confirmed real DET's control file uses
+      `AZC='TKE'` (not a simpler algebraic closure) and ported `az.f90`'s
+      `CALCULATE_TKE` for real. Found a real, unavoidable dependency before writing any
+      Julia: the closure's wind/friction forcing terms need `MET.csv`/`FRIC`, neither
+      read by this port — TKE production here comes from velocity shear only (user
+      chose "port now, MET later"). Validating against real DET data found a genuine
+      regression (`T2` blew up to `>99°C`), traced to TKE correctly decaying to its
+      floor and exposing that the explicit advection scheme had no CFL safeguard of its
+      own (the old placeholder constant `DZ` had been accidentally providing that
+      stability). Wired the previously-built-but-unused adaptive timestep
+      (`step_hydrodynamics_adaptive!`) into `Simulation.jl`'s `run_forced_simulation!`
+      — didn't fix the blow-up (the CFL check only covers hydrodynamic stability, not
+      thermal transport, a distinct still-open gap), but found+fixed a real snapshot
+      gap along the way (`TKE`/`AZ`/`DZ`/`AZT` weren't included, risking double-counted
+      TKE on a retry). Resolved the blow-up with a flagged, explicitly-non-physical
+      `DZ_STABILITY_FLOOR` stopgap. Net result: TKE is real and safely wired, but
+      hasn't yet moved the `ELWS`/`T2` divergence from the comparison above — its main
+      lever (wind forcing) needs `MET.csv`. See `CLAUDE.md`'s 2026-08-24 section for
+      the full investigation chain.
+- [ ] `MET.csv` reading (Tier 1) — needed to give the TKE closure real wind forcing,
+      the most likely lever to meaningfully close the comparison divergence
+- [ ] Real thermal-transport stability criterion for the adaptive timestep — currently
+      blind to advection instability (only checks hydrodynamic/momentum CFL)
 - [ ] Cross-group kinetics coupling investigation resumed (paused mid-trace — see
       `CLAUDE.md` "Open questions", and the note in `Kinetics.jl`)
 - [x] I/O reference mapping against v4.5 Excel doc: `tools/xlsx_to_yaml/convert.jl` reads
