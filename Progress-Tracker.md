@@ -123,11 +123,32 @@ Chronological log of what's been built, validated, and found broken along the wa
       advection, and wiring into `Simulation.jl`'s driver loop (validated standalone
       only so far).
 - [ ] `LAM1` derivation traced; `RateMultipliers.jl` implemented for real
-- [ ] Real adaptive timestep (DLTF/DLTMIN/DLTD breakpoints), boundary-condition IO
-      (Tier 1: inflow/outflow/withdrawal/tributary time series), and non-zero-flow
-      forcing (ADMX/ADMZ/DM, SB/ST via `Turbulence.jl` + meteorology) — needed before
-      `Simulation.jl`/`FreeSurface.jl` can run anything beyond the zero-flow sanity check
-- [ ] First Fortran reference-output comparison
+- [x] Boundary-condition IO (Tier 1: QIN/TIN/QOT/QDTR/TDTR inflow/outflow/tributary time
+      series, `IO/BoundaryReader.jl`) and non-zero-flow forcing (ADMX real; ADMZ/DM still
+      need `W`/Tier-1 `AX(JW)`) — see `CLAUDE.md` 2026-08-23/24 entries for the full
+      trace/validation/bug-fix history. `Simulation.jl`'s `run_forced_simulation!` now
+      runs a real boundary-forced simulation (QIN/QOT/QDTR/TDTR + temperature transport),
+      not just the zero-flow sanity check.
+- [x] Real adaptive timestep (`Hydrodynamics/AdaptiveTimestep.jl`, full step-detect-
+      rollback-retry CFL check + DLTMAX/DLTF schedule) — built and unit-validated
+      (532/532 full suite), but NOT yet wired into `run_forced_simulation!`/
+      `Simulation.jl` (both still use a fixed `dlt`) — see `CLAUDE.md`.
+- [x] `PLACE_QIN` (real density-driven inflow plunge-point placement,
+      `Hydrodynamics/FreeSurface.jl`'s `apply_inflow_boundary!`) — both real branches
+      ported (density-search plunge + BH1-proportional whole-column spread).
+- [x] First Fortran reference-output comparison — DONE 2026-08-24, against real DET
+      `outputs/tsr_1_seg33.csv` (a genuine prior Fortran run's own TSR output, not just
+      boundary data). Found real `ELWS`/`T2` divergence from the reference growing over
+      several days (`ELWS`: `+0.011m` → `-0.86m` by day 4.4; `T2`: exact match at day 1
+      → `+2.5°C` by day 4.4, plus a large-but-smooth, non-buggy local swing). `PLACE_QIN`
+      was hypothesized and ported as the likely fix but made no difference for DET
+      (confirmed via direct trace: real `TIND`≈2.2-2.6°C is actually LESS dense than the
+      5.0°C initial condition, freshwater's density-maximum anomaly near 4°C — correct
+      physics, not a bug). **Divergence root cause still OPEN** — leading suspect is the
+      placeholder constant `DZ` standing in for a real `Turbulence.jl` closure. See
+      `CLAUDE.md`'s 2026-08-24 section for the full investigation, including a
+      self-caught misdiagnosis (mistook a sampling-interval artifact for an instability
+      bug, corrected before acting on it).
 - [ ] Cross-group kinetics coupling investigation resumed (paused mid-trace — see
       `CLAUDE.md` "Open questions", and the note in `Kinetics.jl`)
 - [x] I/O reference mapping against v4.5 Excel doc: `tools/xlsx_to_yaml/convert.jl` reads
